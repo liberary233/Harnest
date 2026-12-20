@@ -20,4 +20,4 @@ node --test tests/*.cjs
 
 Python 和 JavaScript 测试使用本地夹具或模拟调用，无需配置模型账户。涉及原生 CLI 或 ACP 的改动，请补充实际验证的 CLI 版本与模式。
 
-结构见[开发导览](docs/development/README.md)，前端检查见[设计说明](DESIGN.md)。提交前确认数据库、真实 Squad 配置、凭据和私有会话信息留在本地。
+结构见[开发导览](docs/development/README.md)，前端检查见[设计说明](docs/frontend/design-system.md)。提交前确认数据库、真实 Squad 配置、凭据和私有会话信息留在本地。

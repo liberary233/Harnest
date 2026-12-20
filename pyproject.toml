@@ -39,5 +39,5 @@ only-include = [
     "hub", "web", "tests", "docs",
     "data/squads/example.squad.json",
     "README.md", "CONTRIBUTING.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md",
-    "DESIGN.md", "LICENSE", "pyproject.toml", "requirements.txt", "run.py",
+    "LICENSE", "pyproject.toml", "requirements.txt", "run.py",
 ]

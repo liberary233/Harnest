@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/assets/harnest.png?v=1" />
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/favicon.svg?v=1" />
+  <title>Harnest · AI Harness 协作台</title>
+  <script>
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("harnest.theme") || "system";
+      document.documentElement.dataset.gijinka = localStorage.getItem("harnest.gijinka") === "on" ? "on" : "off";
+    } catch { /* Follow defaults when storage is unavailable. */ }
+  </script>
+  <link rel="stylesheet" href="/assets/katex/katex.min.css" />
+  <link rel="stylesheet" href="/styles.css?v=56" />
+</head>
+<body>
+  <main class="workspace at-home">
+    <button class="drawer-toggle" data-panel="left" aria-controls="room-sidebar" aria-label="协作房间" aria-expanded="false">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+    </button>
+    <button class="drawer-toggle" id="tools-toggle" data-panel="right" aria-label="执行面板"
+            aria-controls="room-tools" aria-expanded="false" hidden>
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+    </button>
+    <aside class="panel panel-left" id="room-sidebar">
+      <div class="splitter" data-side="left" role="separator" tabindex="0" aria-orientation="vertical"
+           aria-label="房间栏宽度" title="拖动或按方向键调整宽度，双击恢复默认"></div>
+      <header class="sidebar-head">
+        <button id="home" title="返回首页" aria-label="Harnest 首页">
+          <img class="logo" src="/assets/harnest.png?v=1" alt="" />
+          <span>Harnest</span>
+        </button>
+        <button id="btn-refresh" aria-label="刷新" title="刷新房间、执行流与 Diff">
+          <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+        </button>
+      </header>
+      <section class="members">
+        <button id="members-toggle" aria-expanded="false" aria-controls="members-panel">
+          <span id="portraits"></span>AI 成员
+          <svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
+        </button>
+        <div id="members-panel" hidden>
+          <div class="section-header">
+            <h2>成员与模型</h2>
+            <span class="hint"><span id="member-scope">请先选择房间</span></span>
+          </div>
+          <div id="agent-cards" class="agent-cards"></div>
+          <button type="button" id="btn-roster-panel" class="roster-panel-link">管理角色库 · 解锁更多 AI →</button>
+        </div>
+      </section>
+      <div class="roster-nav-wrap">
+        <button id="btn-roster" class="roster-nav-btn" aria-haspopup="dialog" title="打开 AI 角色库与环境检测">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>AI 角色库</span>
+          <span id="roster-count" class="roster-pill">0/0</span>
+        </button>
+      </div>
+
+      <section class="section rooms-section">
+        <div class="section-header">
+          <div class="rooms-heading">
+            <h2>协作房间</h2>
+            <span id="room-count" class="count-badge">0</span>
+          </div>
+          <button id="btn-new-room" class="btn-new-room" aria-haspopup="dialog" title="新建协作房间">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            <span>新房间</span>
+          </button>
+        </div>
+        <div id="room-list" class="room-list">
+          <div class="empty-state-sm">暂无协作房间</div>
+        </div>
+      </section>
+      <footer class="sidebar-foot">
+        <div class="sidebar-foot-actions">
+          <button id="btn-settings" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24"><path d="M4 7h4m4 0h8M4 17h9m4 0h3"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>设置
+          </button>
+        </div>
+        <span id="ws-status" class="pill pill-ws connecting">
+          <span class="ws-dot"></span>
+          <span class="ws-text">连接中...</span>
+        </span>
+      </footer>
+    </aside>
+
+    <section id="standby" aria-labelledby="standby-title">
+      <img class="standby-illustration" src="/assets/standby.webp" width="1408" height="704" alt="三个 AI 角色一起向前跑" />
+      <h2 id="standby-title">小队待命中</h2>
+      <p>发起一个新房间，或从左侧选择已有协作房间</p>
+      <div class="standby-actions">
+        <button id="standby-new-room" class="btn-primary">+ 新建房间</button>
+        <button id="choose-room" class="btn-secondary">选择房间</button>
+        <button id="standby-roster" class="btn-secondary">角色库</button>
+      </div>
+    </section>
+
+    <!-- Center Column: Live Group Chat + Continuous Control Bar -->
+    <section class="panel panel-center">
+      <div id="room-header" class="room-header">
+        <h2><button id="room-info" popovertarget="room-details" title="房间详情">
+          <span id="room-title">等待选择或发起房间</span>
+          <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </button></h2>
+        <span id="room-status-badge" class="badge hidden"></span>
+        <div id="room-details" popover>
+          <strong id="room-full-title"></strong>
+          <div><span id="room-mode-badge" class="badge hidden"></span>
+            <span id="room-state" class="badge"></span>
+            <span id="room-cost-badge" class="badge badge-cost hidden"></span></div>
+          <p id="room-meta"></p>
+        </div>
+        <div class="room-actions">
+          <button id="find-open" class="read-action" aria-label="搜索聊天记录" title="搜索聊天记录">
+            <svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+          </button>
+          <button id="worklog-open" aria-haspopup="dialog" title="工作记录">
+            <svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg>
+            <span id="room-turns"></span>
+          </button>
+          <button id="announcement-open" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h5l11-5v16L9 14H4a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2ZM9 8v6m-4 0 2 7h4l-2-7"/></svg>
+          </button>
+        </div>
+      </div>
+      <dialog id="worklog-dialog" aria-labelledby="worklog-title">
+        <header><strong id="worklog-title">房间工作记录</strong>
+          <button id="worklog-close" aria-label="关闭工作记录">关闭</button>
+        </header>
+        <p id="goal-summary" hidden></p>
+        <div id="worklog-list"></div>
+      </dialog>
+      <div id="announcement-strip" hidden>
+        <button id="announcement-preview"></button>
+        <button id="announcement-dismiss" aria-label="收起公告" title="收起公告">
+          <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+      <section id="job-watch" hidden>
+        <div id="watch-row">
+          <button id="watch-toggle" aria-expanded="false" aria-controls="watch-body">
+            <span id="watch-state">
+              <svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+              <span id="watch-status"></span>
+            </span>
+            <span id="watch-heading"></span>
+            <span id="watch-summary"></span>
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <button id="watch-refresh" data-watch="check" title="立即检查" aria-label="立即检查">
+            <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+          </button>
+        </div>
+        <div id="watch-body" hidden>
+          <p id="watch-detail" aria-live="polite"></p>
+          <dl id="watch-metrics"></dl>
+          <div id="watch-controls">
+            <button data-watch="check"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>立即检查</button>
+            <button data-watch="pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>暂停自动恢复</button>
+            <button data-watch="resume"><svg viewBox="0 0 24 24"><path d="M6 4l13 8-13 8Z"/></svg>恢复监控</button>
+            <button data-watch="cancel" title="只取消监控，外部任务继续运行"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>取消等待</button>
+          </div>
+          <details id="watch-log-wrap" hidden>
+            <summary title="查看最近的日志输出">
+              <svg viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></svg>实时日志
+              <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <pre id="watch-log-tail"></pre>
+          </details>
+        </div>
+      </section>
+      <div id="find-bar" hidden>
+        <input type="search" id="find-input" placeholder="搜索本房间" aria-label="关键词">
+        <select id="find-who" aria-label="筛选成员"><option value="">全部成员</option>
+          <option value="gpt">GPT</option><option value="claude">Claude</option>
+          <option value="gemini">Gemini</option><option value="human">你</option><option value="starred">收藏</option></select>
+        <span id="find-count" aria-live="polite"></span>
+        <button id="find-prev" aria-label="上一条">↑</button><button id="find-next" aria-label="下一条">↓</button>
+        <button id="export-chat">导出 Markdown</button><button id="find-close" aria-label="关闭搜索">✕</button>
+      </div>
+      <div id="chat-stream" class="chat-stream"></div>
+
+      <div class="jump-anchor">
+        <button type="button" id="jump-end" aria-label="跳到最新消息" title="跳到最新消息" aria-controls="chat-stream" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg>
+        </button>
+      </div>
+      <button id="ask-selection" hidden>引用追问</button>
+      <div id="typing-bar" class="typing-bar hidden">
+        <img id="typing-avatar" class="typing-avatar" src="" alt="" />
+        <div class="typing-info">
+          <strong id="typing-name"></strong>
+          <span id="typing-detail"></span>
+        </div>
+        <div class="typing-dots"><span></span><span></span><span></span></div>
+      </div>
+
+      <div id="composer-bar" class="composer-bar">
+        <div id="reply-preview" hidden><span></span><button aria-label="取消引用">✕</button></div>
+        <div class="composer-controls">
+          <div class="mode-switch" id="mode-switch" role="tablist">
+            <button type="button" class="mode-btn active" data-run-mode="direct" title="只回答你的问题就停：@谁就谁回，不@则非待命成员各回1条">点名问答</button>
+            <button type="button" class="mode-btn" data-run-mode="auto" title="按目标推进，重复或无下一步时暂停。全权限下默认监控长实验，每 5 分钟检查，退出后自动唤醒原成员。">自动推进</button>
+          </div>
+          <div class="quick-mentions" id="quick-mentions">
+            <button type="button" class="qm-btn qm-gpt" data-mention="@gpt ">@GPT</button>
+            <button type="button" class="qm-btn qm-gemini" data-mention="@gemini ">@Gemini</button>
+            <button type="button" class="qm-btn qm-claude" data-mention="@claude ">@Claude</button>
+          </div>
+          <div class="on-demand-wrap" id="on-demand-wrap">
+            <button type="button" id="on-demand-btn" class="on-demand-btn" popovertarget="on-demand-menu" title="选择哪些成员在自动推进时仅按需（被 @点名）参与">
+              <span>按需:</span>
+              <strong id="on-demand-summary">无</strong>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div id="on-demand-menu" class="on-demand-menu" popover>
+              <div class="on-demand-head">
+                <strong>按需调用（仅 @点名 参与）</strong>
+                <small>自动推进时，勾选的成员不会主动轮转，仅在被 @点名 或任务指派时出战（可多选）</small>
+              </div>
+              <div id="on-demand-list" class="on-demand-list"></div>
+            </div>
+          </div>
+          <label class="ctrl-check" title="三家全部放开文件读写与命令执行权限（无确认弹窗）">
+            <input type="checkbox" id="ctrl-allow-edits" />
+            <span>全权限执行</span>
+          </label>
+        </div>
+        <div class="composer-input-row">
+          <input type="file" id="image-picker" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.py,.cpp,.js,.ts,.json,.csv,.tsv,.log,.diff,.mp4,.webm,.mp3,.wav">
+          <button id="add-image" aria-label="添加附件" title="图片、文档与音视频，最多 6 个，每个 8 MiB。图片传首帧，文本传摘录，其他文件提供本地路径。">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
+          </button>
+          <textarea
+            id="composer-input"
+            rows="2"
+            placeholder="输入问题，或 @ 指定成员…"
+          ></textarea>
+          <div class="composer-actions">
+            <button id="btn-continue" class="btn-primary">发送</button>
+            <button id="btn-stop" class="btn-danger hidden">暂停运行</button>
+          </div>
+        </div>
+        <div id="image-tray" hidden></div>
+      </div>
+    </section>
+
+    <!-- Right Column: Live Execution Activity, Tasks & Leases, Git Worktrees -->
+    <aside class="panel panel-right" id="room-tools">
+      <div class="splitter" data-side="right" role="separator" tabindex="0" aria-orientation="vertical"
+           aria-label="执行面板宽度" title="拖动或按方向键调整宽度，双击恢复默认"></div>
+      <div class="tabs tabs-3">
+        <button class="tab active" data-tab="activity">实时执行流</button>
+        <button class="tab" data-tab="board">任务与锁</button>
+        <button class="tab" data-tab="git">Worktree</button>
+      </div>
+
+      <div id="tab-activity" class="tab-pane active">
+        <div class="activity-toolbar">
+          <div class="filter-pills" id="activity-filters">
+            <button class="filter-pill active" data-filter="all">全部</button>
+            <button class="filter-pill" data-filter="gpt">GPT</button>
+            <button class="filter-pill" data-filter="gemini">Gemini</button>
+            <button class="filter-pill" data-filter="claude">Claude</button>
+          </div>
+          <span id="activity-count" class="count-badge">0</span>
+        </div>
+        <div id="activity-list" class="activity-list">
+          <div class="empty-state-sm">当任意 AI 执行命令、读写文件或输出阶段结果时，会在这里实时滚屏显示。</div>
+        </div>
+      </div>
+
+      <div id="tab-board" class="tab-pane">
+        <div class="sub-block">
+          <div class="section-header">
+            <h3>协作任务板</h3>
+            <span id="task-count" class="count-badge">0</span>
+          </div>
+          <div id="task-list" class="task-list">
+            <div class="empty-state-sm">当 AI 声明 <code>[TASK: ...]</code> 时会自动出现在这里</div>
+          </div>
+        </div>
+
+        <div class="sub-block">
+          <div class="section-header">
+            <h3>文件编辑租约</h3>
+            <span id="lease-count" class="count-badge">0</span>
+          </div>
+          <div id="lease-list" class="lease-list">
+            <div class="empty-state-sm">当前无活跃文件锁（<code>[LEASE: path]</code>）</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-git" class="tab-pane">
+        <div class="section-header">
+          <h3>三分支 Worktree 状态</h3>
+          <span id="wt-count" class="count-badge">0</span>
+        </div>
+        <div id="worktree-list" class="worktree-list">
+          <div class="empty-state-sm">仅在 <code>run.py dev --repo ...</code> 模式下挂载三分支 Worktree Diff。</div>
+        </div>
+      </div>
+    </aside>
+    <div id="scrim"></div>
+  </main>
+
+  <dialog id="announcement-dialog" aria-labelledby="announcement-title">
+    <form id="announcement-form">
+      <header>
+        <h2 id="announcement-title">群公告</h2>
+        <button type="button" id="announcement-close" aria-label="关闭群公告">✕</button>
+      </header>
+      <p id="announcement-meta"></p>
+      <div id="announcement-body"></div>
+      <textarea id="announcement-text" rows="8" aria-label="公告正文"
+        placeholder="写下本房间的目标、协作约定或交付要求…"></textarea>
+      <div class="announcement-info">
+        <span>从下一轮起，每位 AI 发言前都会收到公告全文。发布不会启动任务。</span>
+        <span id="announcement-count"></span>
+      </div>
+      <p id="announcement-error" role="alert"></p>
+      <footer>
+        <button id="announcement-remove" type="button">撤回公告</button>
+        <button id="announcement-edit" type="button" class="btn-primary">编辑公告</button>
+        <button id="announcement-save" class="btn-primary">发布公告</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog"><button aria-label="关闭设置">✕</button></form>
+    <nav class="settings-tabs" aria-label="设置分类">
+      <h2 id="settings-title">设置</h2>
+      <button id="tab-roles" aria-controls="role-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 5 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8m2 3q4 1 4 6"/></svg>
+        成员角色
+      </button>
+      <button id="tab-display" aria-controls="display-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-6 6-2-2-5 5"/></svg>
+        AI 显示
+      </button>
+      <button id="tab-theme" aria-controls="theme-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        外观
+      </button>
+      <button id="tab-docs" aria-controls="docs-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h7M8 11h7M8 15h4"/></svg>
+        文档与 Skill
+      </button>
+      <button id="tab-guide" aria-controls="guide-panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.1-2.5 3.6"/><circle cx="12" cy="17.2" r=".6" fill="currentColor"/></svg>
+        使用指南
+      </button>
+    </nav>
+    <section id="display-panel" class="settings-page" hidden>
+      <h3>AI 显示</h3>
+      <p>选择 AI 在对话头像、角色库与主页中的展示风格，仅保存在当前浏览器中。</p>
+      <div class="display-options">
+        <label class="display-option-card">
+          <input type="radio" name="gijinka" value="off" checked />
+          <div class="display-preview display-preview-badge" aria-hidden="true">
+            <span style="--badge-color:#D97757">CL</span>
+            <span style="--badge-color:#10A37F">GP</span>
+            <span style="--badge-color:#6C5CE7">GE</span>
+          </div>
+          <div class="display-option-text">
+            <strong>标准模式（默认）</strong>
+            <small>使用简洁的字母徽章、名称与主题色，清爽克制</small>
+          </div>
+        </label>
+        <label class="display-option-card">
+          <input type="radio" name="gijinka" value="on" />
+          <div class="display-preview display-preview-gijinka" aria-hidden="true">
+            <img src="/assets/claude_avatar.webp?v=1" alt="" />
+            <img src="/assets/gpt_avatar.webp?v=1" alt="" />
+            <img src="/assets/gemini_avatar.webp?v=1" alt="" />
+          </div>
+          <div class="display-option-text">
+            <strong>娘化形象模式</strong>
+            <small>展示 Claude、GPT、Gemini、Qwen、Kimi 的娘化头像与立绘，其余角色保留默认徽章</small>
+          </div>
+        </label>
+      </div>
+    </section>
+    <section id="role-panel" class="settings-page" hidden>
+      <h3>成员角色</h3>
+      <p id="role-scope"></p>
+      <fieldset id="role-fields">
+        <div id="role-list"></div>
+        <label for="role-notes">角色描述</label>
+        <textarea id="role-notes" rows="2" maxlength="1600" placeholder="例如，多挑实验设计的毛病，先看证据，少说套话。"></textarea>
+        <div class="role-line"><small id="role-cost"></small><button id="role-draft">✦ AI 优化</button></div>
+        <div id="role-note" role="status"></div>
+        <label for="role-prompt">英文提示词 <small>每轮发送给该成员</small></label>
+        <textarea id="role-prompt" rows="4" maxlength="1200" lang="en" spellcheck="false"></textarea>
+        <label for="role-tags">角色卡关键词 <small>1–3 个，用逗号分隔</small></label>
+        <input id="role-tags" maxlength="60" autocomplete="off">
+        <div class="role-preview"><img id="role-face" alt=""><div><strong id="role-name"></strong>
+          <div id="role-preview-tags"></div></div></div>
+        <div class="role-line"><button id="role-reset">恢复默认</button><button id="role-save">保存角色</button></div>
+      </fieldset>
+    </section>
+    <section id="theme-panel" class="settings-page">
+      <h3>外观</h3>
+      <p>主题仅保存在当前浏览器中。</p>
+      <div class="themes">
+        <label><input type="radio" name="theme" value="system"><span class="sample"></span>跟随系统</label>
+        <label><input type="radio" name="theme" value="light"><span class="sample"></span>浅色</label>
+        <label><input type="radio" name="theme" value="dark"><span class="sample"></span>深色</label>
+      </div>
+    </section>
+    <section id="docs-panel" class="settings-page sdoc-settings-page" hidden>
+      <div class="sdoc-panel-head">
+        <h3>跨 AI 共享文档 &amp; Skill 库</h3>
+        <p>兼容标准 SKILL.md · 支持「按需 Skill / 常驻 / 手动 @doc:引用」三种低 Token 加载模式</p>
+      </div>
+      <div class="sdoc-toolbar">
+        <div class="sdoc-tabs" role="tablist">
+          <button id="sdoc-tab-room" type="button" class="sdoc-tab active" data-scope="room" role="tab">当前房间文档</button>
+          <button id="sdoc-tab-global" type="button" class="sdoc-tab" data-scope="global" role="tab">全局共享 Skill 库</button>
+        </div>
+        <div class="sdoc-head-actions">
+          <button id="sdoc-btn-import" type="button" class="btn-secondary">导入本机 Skill</button>
+          <button id="sdoc-btn-new" type="button" class="btn-primary">+ 新建</button>
+        </div>
+      </div>
+      <div class="sdoc-body">
+        <aside class="sdoc-list-pane">
+          <div id="sdoc-list" class="sdoc-list"></div>
+        </aside>
+        <section id="sdoc-editor-pane" class="sdoc-editor-pane">
+          <div id="sdoc-empty" class="sdoc-empty">选择左侧文档查看或编辑，或点击右上角「+ 新建」/「导入本机 Skill」</div>
+          <div id="sdoc-form" class="sdoc-form" hidden>
+            <div class="sdoc-row">
+              <label class="sdoc-field sdoc-field-grow">
+                <span>名称</span>
+                <input id="sdoc-name" type="text" placeholder="例如：论文公式校对规范 / LoopMap 推理方案" />
+              </label>
+              <label class="sdoc-field">
+                <span>加载模式</span>
+                <select id="sdoc-mode">
+                  <option value="skill">按需 Skill（省 Token）</option>
+                  <option value="always">常驻（每轮必带）</option>
+                  <option value="manual">手动（@doc:引用）</option>
+                </select>
+              </label>
+            </div>
+            <label class="sdoc-field">
+              <span>一句话触发描述（AI 根据此描述判断是否需要按需读取）</span>
+              <input id="sdoc-desc" type="text" placeholder="例如：当需要优化 3DGS / LoopMap 推理显存或速度时读取" />
+            </label>
+            <div id="sdoc-meta-bar" class="sdoc-meta-bar" hidden>
+              <code id="sdoc-ref-tag"></code>
+              <button id="sdoc-btn-copy-ref" type="button" class="btn-link">复制 @引用</button>
+              <span id="sdoc-rev-info" class="sdoc-muted"></span>
+              <button id="sdoc-btn-versions" type="button" class="btn-link">历史版本</button>
+            </div>
+            <div id="sdoc-versions-box" class="sdoc-versions-box" hidden></div>
+            <label class="sdoc-field sdoc-field-content">
+              <span>Markdown 正文</span>
+              <textarea id="sdoc-content" rows="10" placeholder="输入规范、Skill 指令或共享方案正文..."></textarea>
+            </label>
+            <div class="sdoc-form-foot">
+              <button id="sdoc-btn-delete" type="button" class="btn-danger-ghost" hidden>删除</button>
+              <div class="sdoc-spacer"></div>
+              <span id="sdoc-status" class="sdoc-muted"></span>
+              <button id="sdoc-btn-save" type="button" class="btn-primary">保存</button>
+            </div>
+          </div>
+          <div id="sdoc-import-pane" class="sdoc-import-pane" hidden>
+            <div class="sdoc-import-head">
+              <strong>从本机已安装的 AI Skill 目录导入</strong>
+              <span class="sdoc-muted">自动扫描 Claude / Codex / Antigravity / .agents 本地 skills</span>
+            </div>
+            <div id="sdoc-import-list" class="sdoc-import-list"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="guide-panel" class="settings-page" hidden>
+      <h3>Harnest 快速上手指南</h3>
+      <p>把你电脑里的多个官方 AI CLI 接入同一个协作工作台</p>
+      <div class="guide-body">
+        <nav class="guide-tabs" id="guide-tabs" role="tablist" aria-label="指南章节">
+          <button type="button" class="guide-tab active" data-gtab="unlock">1. 解锁 AI 小队</button>
+          <button type="button" class="guide-tab" data-gtab="modes">2. 协作模式</button>
+          <button type="button" class="guide-tab" data-gtab="rooms">3. 房间与隔离</button>
+          <button type="button" class="guide-tab" data-gtab="tools">4. 进阶工具</button>
+        </nav>
+
+        <section class="guide-pane" data-gpane="unlock">
+          <div class="guide-hero">
+            <strong>有什么 CLI，就自动解锁什么角色</strong>
+            <p>Harnest 直接驱动你本机已安装的官方命令行 Agent（Claude Code、Codex、Antigravity、Gemini CLI、Qwen Code、Kimi、OpenCode、Goose 及任意 ACP 协议 CLI），无需重复管理 API Key。</p>
+          </div>
+          <ol class="guide-steps">
+            <li><strong>安装并登录 CLI</strong><span>在终端运行对应 CLI 的安装与登录命令（也可通过 CC Switch 等工具配置环境变量或本地配置文件）。</span></li>
+            <li><strong>一键检测解锁</strong><span>打开左侧「AI 角色库」点击「重新检测」，已安装的 CLI 会自动点亮解锁；选择「默认模型」时自动沿用你的终端配置。</span></li>
+            <li><strong>自由扩展</strong><span>任意支持 Agent Client Protocol（ACP）的 CLI，均可在角色库点击「+ 自定义角色」即插即用。</span></li>
+          </ol>
+          <div class="guide-cta-row">
+            <button type="button" id="guide-open-roster" class="btn-primary">打开 AI 角色库 →</button>
+          </div>
+        </section>
+
+        <section class="guide-pane" data-gpane="modes" hidden>
+          <div class="guide-cards-2">
+            <article class="guide-card">
+              <span class="guide-tag">日常快问</span>
+              <strong>点名问答（Direct）</strong>
+              <p>你发一条消息，被 <code>@点名</code> 的成员逐一回复后即刻停止（不 <code>@</code> 则由本房间非待命成员各回 1 条）。适合方案对比、多视角评审与快速提问。</p>
+            </article>
+            <article class="guide-card">
+              <span class="guide-tag">自主交付</span>
+              <strong>自动推进（Auto）</strong>
+              <p>给出明确目标后，AI 成员会自动分工执行命令、改代码、写测试并互相交接；当达成目标、需要人类拍板或进展重复时自动暂停。</p>
+            </article>
+          </div>
+          <div class="guide-tip-box">
+            <strong>长实验自动监控：</strong>在「自动推进 + 全权限执行」下，成员通过内置脚本提交长耗时训练/测试任务后，Harnest 会在后台定期巡检进程，无需消耗模型额度，任务退出后自动唤醒原成员分析结果。
+          </div>
+        </section>
+
+        <section class="guide-pane" data-gpane="rooms" hidden>
+          <div class="guide-cards-2">
+            <article class="guide-card">
+              <span class="guide-tag">轻量讨论</span>
+              <strong>群聊协作（Discuss）</strong>
+              <p>所有出战成员共享同一个工作目录，适合架构讨论、代码阅读、排障分析与联合迭代。</p>
+            </article>
+            <article class="guide-card">
+              <span class="guide-tag">并行开发</span>
+              <strong>Worktree 开发（Dev）</strong>
+              <p>为每位 AI 自动创建独立 Git 分支与 Worktree，互不踩踏代码；打开右侧「Worktree」面板即可实时对比各家改动 Diff。</p>
+            </article>
+          </div>
+          <div class="guide-tip-box">
+            <strong>出战小队灵活组合：</strong>点击「+ 新房间」时可自由勾选本房间参与的已解锁 AI；在房间内也可随时把某位成员设为「本房间待命」，或从角色库临时「+ 邀进本房间」。
+          </div>
+          <div class="guide-cta-row">
+            <button type="button" id="guide-open-new-room" class="btn-primary">+ 立即新建房间</button>
+          </div>
+        </section>
+
+        <section class="guide-pane" data-gpane="tools" hidden>
+          <div class="guide-cards-2">
+            <article class="guide-card">
+              <strong>实时执行流 & 任务板</strong>
+              <p>右侧执行面板实时滚屏展示每位 AI 运行的终端命令、文件变更与工具调用，并支持按成员筛选。</p>
+            </article>
+            <article class="guide-card">
+              <strong>群公告 & 角色定制</strong>
+              <p>房间内可置顶群公告统一交付规范；在「设置 → 成员角色」中可为本房间每个 AI 定制专属人设与职责。</p>
+            </article>
+            <article class="guide-card">
+              <strong>可塑性记忆存档</strong>
+              <p>点击任意成员头像打开 AI 主页，可查看每轮自动保存的会话存档点，跑偏时一键「分叉恢复」出干净新会话。</p>
+            </article>
+            <article class="guide-card">
+              <strong>外观与 AI 显示风格</strong>
+              <p>支持浅色/深色主题与 <code>⌘/Ctrl + Enter</code> 发送。</p>
+            </article>
+          </div>
+        </section>
+      </div>
+
+    </section>
+  </dialog>
+
+  <!-- Agent Detail Modal -->
+  <div id="character-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-card">
+      <button class="modal-close" id="modal-close" aria-label="关闭">✕</button>
+      <div class="modal-art-wrap">
+        <img id="modal-character-img" src="" alt="" />
+      </div>
+      <div class="modal-info">
+        <div class="modal-head">
+          <img id="modal-avatar-img" class="modal-avatar" src="" alt="" />
+          <div>
+            <h3 id="modal-name"></h3>
+            <p id="modal-role" class="modal-role"></p>
+            <button id="edit-role">编辑角色</button>
+          </div>
+        </div>
+        <div id="modal-guide" class="modal-guide" hidden></div>
+        <div class="modal-kv" id="modal-kv"></div>
+        <section id="modal-memory" class="modal-memory" hidden>
+          <div class="memory-head">
+            <div>
+              <strong>可塑性记忆 · 会话存档</strong>
+              <small id="memory-hint">每轮自动存档；被拒或跑偏时可分叉出干净新会话</small>
+            </div>
+            <div class="memory-toolbar">
+              <button id="mem-save" type="button">★ 保存存档点</button>
+              <button id="mem-reset" type="button" title="自动保留保护点后开新会话">清空重开</button>
+            </div>
+          </div>
+          <div id="memory-status" class="memory-status" role="status"></div>
+          <div id="modal-memory-list" class="memory-list"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Room Dialog -->
+  <dialog id="new-room-dialog" class="harnest-dialog" aria-labelledby="new-room-title">
+    <form id="new-room-form">
+      <header class="dialog-head">
+        <div>
+          <h2 id="new-room-title">新建协作房间</h2>
+          <p class="dialog-sub">选择工作目录与出战 AI 小队，立即开始对话</p>
+        </div>
+        <button type="button" id="new-room-close" class="dialog-close" aria-label="关闭">✕</button>
+      </header>
+      <div class="dialog-body">
+        <label class="field">
+          <span>房间标题 <small>（选填，留空自动按目录或首条话题命名）</small></span>
+          <input id="nr-title" type="text" maxlength="120" placeholder="例如：重构认证模块 / 周报头脑风暴" autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>工作目录 <small>（AI 执行命令与读取文件的本地路径）</small></span>
+          <input id="nr-repo" type="text" maxlength="600" list="nr-repo-history" placeholder="/path/to/your/project" autocomplete="off" />
+          <datalist id="nr-repo-history"></datalist>
+        </label>
+        <div class="field">
+          <span>协作模式</span>
+          <div class="mode-cards">
+            <label class="mode-card">
+              <input type="radio" name="nr-mode" value="discuss" checked />
+              <strong>群聊协作</strong>
+              <small>共享工作目录，自由问答或自动推进</small>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="nr-mode" value="dev" />
+              <strong>Worktree 开发</strong>
+              <small>为每位成员隔离独立 Git 分支与 Diff</small>
+            </label>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-row">
+            <span>出战小队 <small id="nr-party-hint">（仅显示本机已解锁角色）</small></span>
+            <button type="button" id="nr-open-roster" class="link-btn">打开角色库 →</button>
+          </div>
+          <div id="nr-party-grid" class="party-grid"></div>
+        </div>
+        <p id="nr-error" class="form-error" role="alert"></p>
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" id="new-room-cancel" class="btn-secondary">取消</button>
+        <button type="submit" id="new-room-submit" class="btn-primary">创建并进入</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Game-Style Character Roster / Unlock Catalog Dialog -->
+  <dialog id="roster-dialog" class="harnest-dialog roster-dialog" aria-labelledby="roster-title">
+    <div class="roster-shell">
+      <header class="dialog-head roster-head">
+        <div>
+          <h2 id="roster-title">AI 角色库</h2>
+          <p id="roster-summary" class="dialog-sub">正在检测本机已安装的官方 CLI…</p>
+        </div>
+        <div class="roster-head-actions">
+          <button type="button" id="roster-probe" class="btn-secondary">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+            <span>重新检测</span>
+          </button>
+          <button type="button" id="roster-add-toggle" class="btn-secondary">+ 自定义角色</button>
+          <button type="button" id="roster-close" class="dialog-close" aria-label="关闭角色库">✕</button>
+        </div>
+      </header>
+
+      <div class="roster-stage">
+        <div class="roster-gallery-pane">
+          <div class="roster-filters" id="roster-filters" role="tablist" aria-label="筛选角色">
+            <button type="button" class="roster-filter-tab active" data-rfilter="all">全部 <span id="rf-all">0</span></button>
+            <button type="button" class="roster-filter-tab" data-rfilter="unlocked">已解锁 <span id="rf-unlocked">0</span></button>
+            <button type="button" class="roster-filter-tab" data-rfilter="locked">未解锁 <span id="rf-locked">0</span></button>
+          </div>
+          <div id="roster-grid" class="roster-card-grid"></div>
+        </div>
+
+        <aside class="roster-inspector-pane">
+          <div id="roster-detail" class="roster-detail"></div>
+          <form id="custom-agent-form" class="custom-agent-form" hidden>
+            <div class="custom-form-head">
+              <strong>注册自定义 ACP 角色</strong>
+              <small>支持任意 Agent Client Protocol（JSON-RPC over stdio）CLI，即插即用</small>
+            </div>
+            <label class="field">
+              <span>角色 ID <small>（用于 @点名，如 aider）</small></span>
+              <input id="ca-id" required maxlength="24" placeholder="my_agent" pattern="[a-z][a-z0-9_-]{1,23}" />
+            </label>
+            <label class="field">
+              <span>显示名称</span>
+              <input id="ca-name" required maxlength="40" placeholder="My Agent" />
+            </label>
+            <label class="field">
+              <span>CLI 命令 / 路径</span>
+              <input id="ca-binary" required maxlength="300" placeholder="opencode 或 /usr/local/bin/my-cli" />
+            </label>
+            <label class="field">
+              <span>ACP 启动参数 <small>（空格分隔）</small></span>
+              <input id="ca-args" maxlength="160" value="acp" placeholder="acp 或 --experimental-acp" />
+            </label>
+            <div class="custom-row-2">
+              <label class="field">
+                <span>角色定位</span>
+                <input id="ca-role" maxlength="80" placeholder="代码生成 · 专项审查" />
+              </label>
+              <label class="field">
+                <span>主题色</span>
+                <input id="ca-accent" type="color" value="#4dabf7" />
+              </label>
+            </div>
+            <p id="ca-error" class="form-error" role="alert"></p>
+            <div class="custom-form-actions">
+              <button type="button" id="ca-cancel" class="btn-secondary">返回详情</button>
+              <button type="submit" class="btn-primary">保存并检测解锁</button>
+            </div>
+          </form>
+        </aside>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="message-menu" popover></div>
+  <dialog id="reader">
+    <header><strong id="file-name"></strong><div id="file-actions"></div>
+      <a id="file-open" target="_blank" rel="noopener noreferrer">另开</a>
+      <button id="file-close" aria-label="关闭预览">✕</button></header>
+    <div id="file-body" class="md-body"></div>
+  </dialog>
+  <script src="/assets/katex/katex.min.js"></script>
+  <script src="/assets/chat/markdown-it.umd.min.js"></script>
+  <script src="/assets/chat/markdown-it-footnote.min.js"></script>
+  <script src="/assets/chat/highlight.min.js"></script>
+  <script src="/assets/chat/papaparse.min.js"></script>
+  <!-- Quick Guide Dialog -->
+
+  <script src="/app.js?v=55"></script>
+</body>
+</html>

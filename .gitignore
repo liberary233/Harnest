@@ -1,0 +1,24 @@
+# Python and build output
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Local credentials and IDE state
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
+.claude/
+.codex/
+
+# Runtime files and local worktrees
+/data/*
+!/data/squads/
+/data/squads/*
+!/data/squads/example.squad.json
+.harness-worktrees/

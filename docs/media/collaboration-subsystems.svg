@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 968 632" role="img" aria-labelledby="title description">
+  <title id="title">Harnest 核心协作功能</title>
+  <desc id="description">共享文档与 Skill 按策略为发言提供目录、正文或手动引用。开发房间为各成员分配独立 Git 工作树，房间可查看 Diff。已提交的后台实验由监控定期检查，达到唤醒条件时原成员可以接续分析。可塑性记忆针对单个成员保存会话存档点，支持在引擎能力允许时回退或分叉。</desc>
+  <style>
+    svg {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      background: #fff;
+      --paper: #fff; --card: #fff; --outline: #565656; --ink: #000; --connector: #777;
+      --doc: #2eab76; --git: #527ee2; --watch: #ec803d; --memory: #9164df;
+      --doc-soft: #e2f5ea; --git-soft: #e7effe; --watch-soft: #fff0e2; --memory-soft: #f0e7fc;
+    }
+    text { fill: var(--ink); }
+    .heading { font-size: 32px; font-weight: 700; }
+    .note, .when, .stage { font-size: 17px; }
+    .when { font-weight: 500; }
+    .feature { font-size: 23px; font-weight: 700; }
+    .stage { font-weight: 600; }
+    .plate { fill: var(--card); stroke: var(--outline); stroke-width: 1.35; }
+    .flow-step { fill: var(--tint); }
+    .rail { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+    .flow-arrow { fill: none; stroke: var(--connector); stroke-width: 1.8; stroke-linecap: round; }
+    .arrow { fill: var(--connector); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path class="arrow" d="M0 0 10 5 0 10Z"/>
+    </marker>
+  </defs>
+
+  <rect width="968" height="632" rx="24" fill="var(--paper)"/>
+  <text class="heading" x="40" y="57">核心协作功能</text>
+  <text class="note" x="40" y="89">围绕一次房间协作，处理上下文、工作区、长任务和会话历史</text>
+
+  <g transform="translate(40 120)" style="--accent: var(--doc); --tint: var(--doc-soft)">
+    <rect class="plate" width="434" height="226" rx="14"/>
+    <path class="rail" d="M21 25v46"/>
+    <text class="when" x="35" y="39">发言前 · 提供上下文</text>
+    <text class="feature" x="35" y="73">共享文档与 Skill</text>
+    <rect class="flow-step" x="20" y="101" width="170" height="45" rx="7"/>
+    <rect class="flow-step" x="222" y="101" width="192" height="45" rx="7"/>
+    <path class="flow-arrow" d="M197 124h19" marker-end="url(#arrow)"/>
+    <text class="stage" x="105" y="130" text-anchor="middle">房间文档与 Skill</text>
+    <text class="stage" x="318" y="130" text-anchor="middle">按策略加入上下文</text>
+    <text class="note" x="22" y="181">按需提供目录、每轮带正文，</text>
+    <text class="note" x="22" y="208">或由你手动引用指定文档。</text>
+  </g>
+
+  <g transform="translate(494 120)" style="--accent: var(--git); --tint: var(--git-soft)">
+    <rect class="plate" width="434" height="226" rx="14"/>
+    <path class="rail" d="M21 25v46"/>
+    <text class="when" x="35" y="39">开发房间 · 隔离改动</text>
+    <text class="feature" x="35" y="73">Git Worktree</text>
+    <rect class="flow-step" x="20" y="101" width="170" height="45" rx="7"/>
+    <rect class="flow-step" x="222" y="101" width="192" height="45" rx="7"/>
+    <path class="flow-arrow" d="M197 124h19" marker-end="url(#arrow)"/>
+    <text class="stage" x="105" y="130" text-anchor="middle">为成员分配工作树</text>
+    <text class="stage" x="318" y="130" text-anchor="middle">在独立分支上修改</text>
+    <text class="note" x="22" y="181">在同一个房间查看各成员的 Diff，</text>
+    <text class="note" x="22" y="208">方便对照实现与评审意见。</text>
+  </g>
+
+  <g transform="translate(40 366)" style="--accent: var(--watch); --tint: var(--watch-soft)">
+    <rect class="plate" width="434" height="226" rx="14"/>
+    <path class="rail" d="M21 25v46"/>
+    <text class="when" x="35" y="39">任务等待 · 自动推进</text>
+    <text class="feature" x="35" y="73">后台实验监控</text>
+    <rect class="flow-step" x="20" y="101" width="170" height="45" rx="7"/>
+    <rect class="flow-step" x="222" y="101" width="192" height="45" rx="7"/>
+    <path class="flow-arrow" d="M197 124h19" marker-end="url(#arrow)"/>
+    <text class="stage" x="105" y="130" text-anchor="middle">登记长实验</text>
+    <text class="stage" x="318" y="130" text-anchor="middle">检查进程、日志与事件</text>
+    <text class="note" x="22" y="181">退出、异常或指定事件可唤醒</text>
+    <text class="note" x="22" y="208">提交作业的成员继续分析。</text>
+  </g>
+
+  <g transform="translate(494 366)" style="--accent: var(--memory); --tint: var(--memory-soft)">
+    <rect class="plate" width="434" height="226" rx="14"/>
+    <path class="rail" d="M21 25v46"/>
+    <text class="when" x="35" y="39">跨轮次 · 恢复会话</text>
+    <text class="feature" x="35" y="73">可塑性记忆</text>
+    <rect class="flow-step" x="20" y="101" width="170" height="45" rx="7"/>
+    <rect class="flow-step" x="222" y="101" width="192" height="45" rx="7"/>
+    <path class="flow-arrow" d="M197 124h19" marker-end="url(#arrow)"/>
+    <text class="stage" x="105" y="130" text-anchor="middle">保存成员存档点</text>
+    <text class="stage" x="318" y="130" text-anchor="middle">选择回退或分叉</text>
+    <text class="note" x="22" y="181">恢复作用于单个成员的会话。</text>
+    <text class="note" x="22" y="208">原生恢复能力随 CLI 而异。</text>
+  </g>
+</svg>

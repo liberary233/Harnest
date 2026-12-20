@@ -1,0 +1,31 @@
+{
+  "id": "example-project",
+  "name": "Example Project Multi-AI Squad",
+  "workspace": "/absolute/path/to/your/project",
+  "default_max_turns": 10,
+  "default_first_speaker": "gpt",
+  "rules": "- Follow AGENTS.md in the target workspace.\n- Report concrete file paths and command outputs before handing off.",
+  "agents": {
+    "gpt": {
+      "attach_session_id": null,
+      "session_id": null,
+      "model": "default",
+      "effort": "default",
+      "source_label": "Codex CLI (subscription)"
+    },
+    "gemini": {
+      "hydrate_agy_desktop_id": null,
+      "session_id": null,
+      "model": "default",
+      "effort": "default",
+      "source_label": "Antigravity CLI (subscription)"
+    },
+    "claude": {
+      "model": "default",
+      "effort": "default",
+      "role_mode": "on_demand",
+      "session_id": null,
+      "source_label": "Claude Code CLI (API)"
+    }
+  }
+}

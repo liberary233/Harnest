@@ -46,7 +46,7 @@ class Events(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(res.meta["trace"]),3)
 
     async def test_agy(self):
-        await self.replay(AntigravityDriver(), [
+        await self.replay(AntigravityDriver(binary="agy"), [
             dict(event="step_update",step_update=dict(step_type="Read",state="FAILED",step_index=3)),
             dict(event="result",result=dict(status="SUCCESS",response="handled"))])
         self.assertEqual(self.acts.await_args.args[-2:],("error","3"))
